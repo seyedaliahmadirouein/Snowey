@@ -43,7 +43,9 @@ import java.util.jar.JarFile;
 @NullMarked
 public class LeafConfig {
 
-    public static final Logger LOGGER = LogManager.getLogger(LeafConfig.class.getSimpleName());
+    // Snowey - display rename: surface "Snowey" as the logger prefix on the console
+    // instead of the class name "LeafConfig". Class name is unchanged for binary compat.
+    public static final Logger LOGGER = LogManager.getLogger("Snowey");
     protected static final File I_CONFIG_FOLDER = new File("config");
     protected static final String I_CONFIG_PKG = "org.dreeam.leaf.config.modules";
     protected static final String I_GLOBAL_CONFIG_FILE = "leaf-global.yml";

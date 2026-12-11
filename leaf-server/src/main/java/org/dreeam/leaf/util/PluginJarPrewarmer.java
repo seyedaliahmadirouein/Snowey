@@ -88,7 +88,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class PluginJarPrewarmer {
 
-    private static final Logger LOGGER = LogManager.getLogger("Leaf-PluginPrewarm");
+    private static final Logger LOGGER = LogManager.getLogger("Snowey-PluginPrewarm"); // Snowey - display rename
 
     private PluginJarPrewarmer() {
     }
