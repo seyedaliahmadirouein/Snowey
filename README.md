@@ -12,6 +12,9 @@
 > [!WARNING]
 > Leaf is a performance-oriented fork. Make sure to take backups **before** switching to it. Everyone is welcome to contribute optimizations or report issues to help us improve.
 
+> [!NOTE]
+> **Snowey** is a display-name rebrand of Leaf (this fork). The runtime brand string, console prefix, crash-dump messages, and version fetcher all say "Snowey"; package names and class names are unchanged for binary compatibility with Leaf plugins and configs. See [`docs/EARTH-SMP-TUNING.md`](docs/EARTH-SMP-TUNING.md) for the Earth SMP tuning guide, [`docs/JVM-PRESETS.md`](docs/JVM-PRESETS.md) for tuned JVM launch profiles, and [`scripts/generate-start-sh.sh`](scripts/generate-start-sh.sh) to generate a ready-to-run `start.sh`.
+
 **English** | [中文](public/readme/README_CN.md)
 
 ## 🍃 Features
