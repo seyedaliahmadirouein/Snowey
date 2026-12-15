@@ -37,7 +37,7 @@ Default: enabled, batch size 256.
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -428,7 +428,22 @@ public abstract class PlayerList {
+@@ -428,7 +428,21 @@ public abstract class PlayerList {
              onlinePlayers.add(entityplayer1);
          }
          if (!onlinePlayers.isEmpty()) {
@@ -58,5 +58,5 @@ diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server
 +            }
 +            // Leaf end - Radium: batch the join player-list packet into chunks of 256
          }
-
+ 
          player.sentListPacket = true;

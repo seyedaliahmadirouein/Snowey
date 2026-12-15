@@ -29,10 +29,10 @@ Default: enabled.
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -1231,6 +1231,17 @@ public class ServerLevel extends Level implements ServerEntityGetter, WorldGenLe
+@@ -1231,8 +1231,22 @@ public class ServerLevel extends Level implements ServerEntityGetter, WorldGenLe
          ProfilerFiller profilerFiller = Profiler.get();
          profilerFiller.push("iceandsnow");
-
+ 
 +        // Leaf start - Radium: skip precipitation on empty chunk columns
 +        // On void/skyblock worlds most columns are pure air; the precipitation
 +        // tick (ice/snow) has nothing to act on. Bail before the loop. The

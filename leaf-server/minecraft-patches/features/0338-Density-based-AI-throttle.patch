@@ -32,7 +32,7 @@ Default: disabled (experimental).
 diff --git a/io/papermc/paper/entity/activation/ActivationRange.java b/io/papermc/paper/entity/activation/ActivationRange.java
 --- a/io/papermc/paper/entity/activation/ActivationRange.java
 +++ b/io/papermc/paper/entity/activation/ActivationRange.java
-@@ -196,6 +196,24 @@ public final class ActivationRange {
+@@ -196,7 +196,29 @@ public final class ActivationRange {
                  } else {
                      entity.activatedPriority = 1;
                  }
@@ -76,7 +76,7 @@ diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -370,6 +370,32 @@ public abstract class Entity implements SyncedDataHolder, DebugValueSource, Name
+@@ -370,6 +370,34 @@ public abstract class Entity implements SyncedDataHolder, DebugValueSource, Name
      public boolean fixedPose = false; // Paper - Expand Pose API
      private final int despawnTime; // Paper - entity despawn time limit
      public int totalEntityAge; // Paper - age-like counter for all entities
