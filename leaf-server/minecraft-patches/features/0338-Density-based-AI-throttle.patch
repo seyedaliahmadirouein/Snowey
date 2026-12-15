@@ -49,10 +49,10 @@ index acaaf7d8648bc9d55721ee35bcea619e63a26005..1b3d5745c7342e2e3634722542e10b4a
                          if (!entity.isRemoved()) {
                              if (!tickRateManager.isEntityFrozen(entity)) {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 621006ced1b053c44ecc2187e03635bc188c58c3..ec49a17756c518347503acd976577d6d54ea5444 100644
+index 621006ced1b053c44ecc2187e03635bc188c58c3..c8a36eba6040728c79da52b86c3fc56ac8ec1292 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -378,7 +378,18 @@
+@@ -378,7 +378,27 @@
      public boolean fixedPose = false; // Paper - Expand Pose API
      public final int despawnTime; // Paper - entity despawn time limit // Leaf - Rewrite entity despawn time - private -> public
      public int totalEntityAge; // Paper - age-like counter for all entities
@@ -65,8 +65,17 @@ index 621006ced1b053c44ecc2187e03635bc188c58c3..ec49a17756c518347503acd976577d6d
 +        if (this.cachedChunkEntityCount != -1) {
 +            return this.cachedChunkEntityCount;
 +        }
-+        net.minecraft.world.level.chunk.LevelChunk chunk = this.level().getChunkIfLoaded(this.blockPosition());
-+        this.cachedChunkEntityCount = chunk == null ? 0 : chunk.getEntities().size();
++        int count = 0;
++        if (this.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
++            net.minecraft.core.BlockPos pos = this.blockPosition();
++            int minChunkX = pos.getX() & ~15;
++            int minChunkZ = pos.getZ() & ~15;
++            net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(
++                minChunkX, this.level().getMinY(), minChunkZ,
++                minChunkX + 16, this.level().getMaxY(), minChunkZ + 16);
++            count = serverLevel.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, box, e -> true).size();
++        }
++        this.cachedChunkEntityCount = count;
 +        return this.cachedChunkEntityCount;
 +    }
 +    // Leaf end - Density-based AI throttle
