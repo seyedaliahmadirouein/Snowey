@@ -1,0 +1,77 @@
+name: Dump decompiled source
+
+# Dumps the decompiled + patched source files needed to write feature patches
+# with correct context lines and index blob hashes. Triggered manually after
+# a successful compile build.
+#
+# The source produced is the state AFTER patches 0001-0337 apply but BEFORE
+# any feature patches in features-disabled/ — exactly the baseline that
+# feature patches 0338/0339/0340 need to match against.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dump-source:
+    name: Dump source for patch writing
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: gradle
+
+      - name: Configure Git
+        run: |
+          git config --global user.email "no-reply@github.com"
+          git config --global user.name "Github Actions"
+
+      - name: Apply patches (retry for maven outages)
+        run: |
+          set +e
+          for attempt in 1 2 3 4; do
+            echo "::group::Apply patches — attempt $attempt/4"
+            ./gradlew applyAllPatches --stacktrace --no-daemon --refresh-dependencies
+            rc=$?
+            echo "::endgroup::"
+            if [ $rc -eq 0 ]; then exit 0; fi
+            if [ $attempt -lt 4 ]; then sleep 60; fi
+          done
+          exit 1
+
+      - name: Collect source files needed for patch writing
+        run: |
+          mkdir -p /tmp/source-dump
+          # Files that patches 0338/0339/0340 modify:
+          # 0338: ActivationRange.java, ServerLevel.java, Entity.java
+          # 0339: ServerLevel.java
+          # 0340: PlayerList.java
+          SRC=leaf-server/src/minecraft/java
+          cp $SRC/io/papermc/paper/entity/activation/ActivationRange.java /tmp/source-dump/ 2>/dev/null || echo "ActivationRange.java not found"
+          cp $SRC/net/minecraft/server/level/ServerLevel.java /tmp/source-dump/ 2>/dev/null || echo "ServerLevel.java not found"
+          cp $SRC/net/minecraft/world/entity/Entity.java /tmp/source-dump/ 2>/dev/null || echo "Entity.java not found"
+          cp $SRC/net/minecraft/server/players/PlayerList.java /tmp/source-dump/ 2>/dev/null || echo "PlayerList.java not found"
+          cp $SRC/net/minecraft/world/entity/ExperienceOrb.java /tmp/source-dump/ 2>/dev/null || echo "ExperienceOrb.java not found"
+          # Also compute blob hashes (git hash-object) so we can add index lines
+          cd /tmp/source-dump
+          for f in *.java; do
+            [ -f "$f" ] && echo "$(git hash-object "$f") $f" >> blob-hashes.txt
+          done
+          ls -la /tmp/source-dump/
+
+      - name: Upload source dump
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-dump
+          path: /tmp/source-dump/
+          retention-days: 7
