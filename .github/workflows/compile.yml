@@ -224,3 +224,33 @@ jobs:
           path: "./${{ steps.hash.outputs.file_name }}"
           if-no-files-found: error
           retention-days: 30
+
+      - name: Dump decompiled source for patch writing
+        # Upload the post-applyAllPatches source files that feature patches
+        # need to match against. Includes git blob hashes so hand-written
+        # patches can get correct `index` lines.
+        if: success()
+        run: |
+          mkdir -p /tmp/source-dump
+          SRC=leaf-server/src/minecraft/java
+          for f in \
+            io/papermc/paper/entity/activation/ActivationRange.java \
+            net/minecraft/server/level/ServerLevel.java \
+            net/minecraft/world/entity/Entity.java \
+            net/minecraft/server/players/PlayerList.java \
+            net/minecraft/world/entity/ExperienceOrb.java; do
+            if [ -f "$SRC/$f" ]; then
+              cp "$SRC/$f" "/tmp/source-dump/$(basename $f)"
+              echo "$(git hash-object "$SRC/$f") $(basename $f)" >> /tmp/source-dump/blob-hashes.txt
+            fi
+          done
+          ls -la /tmp/source-dump/
+          cat /tmp/source-dump/blob-hashes.txt 2>/dev/null || true
+
+      - name: Upload source dump artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-dump-${{ env.MC_VERSION }}-${{ env.BUILD_NUMBER }}
+          path: /tmp/source-dump/
+          retention-days: 7
