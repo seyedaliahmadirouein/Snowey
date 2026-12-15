@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Snowey <noreply@snowey.local>
+Date: Tue, 15 Dec 2026 12:00:00 +0000
+Subject: [PATCH] 0340-Batch-join-player-list-packet
+
+(Regenerated with exact context from decompiled source.)
+
+diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
+index ccf2a7d2fbff4bfc9b6e4606059b4b2863071a08..8cb7e0001790d754f2a54c2d0997143c7d58b2de 100644
+--- a/net/minecraft/server/players/PlayerList.java
++++ b/net/minecraft/server/players/PlayerList.java
+@@ -235,6 +235,17 @@
+         if (!onlinePlayers.isEmpty()) {
+-            player.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(onlinePlayers, player));
++            // Leaf start - Radium: batch the join player-list packet into chunks of 256
++            if (org.dreeam.leaf.config.modules.opt.RadiumPerformance.batchJoinPlayerListPacket && onlinePlayers.size() > org.dreeam.leaf.config.modules.opt.RadiumPerformance.joinPlayerListBatchSize) {
++                int batchSize = org.dreeam.leaf.config.modules.opt.RadiumPerformance.joinPlayerListBatchSize;
++                for (int i = 0; i < onlinePlayers.size(); i += batchSize) {
++                    int end = Math.min(i + batchSize, onlinePlayers.size());
++                    List<ServerPlayer> batch = onlinePlayers.subList(i, end);
++                    player.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(batch, player));
++                }
++            } else {
++                player.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(onlinePlayers, player));
++            }
++            // Leaf end - Radium: batch the join player-list packet into chunks of 256
+         }
+ 
+         player.sentListPacket = true;
+         player.suppressTrackerForLogin = false;

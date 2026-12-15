@@ -1,47 +1,23 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Snowey <noreply@snowey.local>
-Date: Sat, 13 Dec 2026 15:00:00 +0000
-Subject: [PATCH] Density-based AI throttle for stacked entities
+Date: Tue, 15 Dec 2026 12:00:00 +0000
+Subject: [PATCH] 0338-Density-based-AI-throttle
 
-DAB (Dynamic Activation of Brain, patch 0086) throttles entity AI based on
-distance from the player. But when mobs are stacked NEAR a player — an AFK
-mob farm, a spawner room, a raid grinder — every entity is "close", so DAB
-ticks them all at full rate. At 900+ stacked entities this collapses MSPT
-to 100+ and TPS to 7, exactly the Earth SMP scenario this fork targets.
-
-This patch adds a DENSITY throttle on top of DAB. When the number of
-entities in the entity's chunk exceeds `performance.density-ai-throttle.
-entity-threshold`, the entity's `activatedPriority` is bumped to
-`throttle-divisor` (scaled up further past `scaling-cap`), so the herd
-ticks at 1/N rate instead of full rate.
-
-The chunk entity count is computed lazily and cached per-entity-per-tick
-on a new `cachedChunkEntityCount` field, reset in the same ServerLevel
-tick loop that resets DAB's `activatedPriorityReset`. This adds zero cost
-when the feature is disabled, and at most one `getEntities().size()` call
-per entity per tick when enabled (and only for entities being activated,
-i.e. near a player).
-
-Only affects brain-tick frequency (the `behaviorTick++ % activatedPriority`
-consumer already in every customServerAiStep from patch 0086). Never
-affects despawn, physics, persistence, or non-brain mobs.
-
-Config: org.dreeam.leaf.config.modules.opt.DensityAIThrottle
-Default: disabled (experimental).
+(Regenerated with exact context from decompiled source.)
 
 diff --git a/io/papermc/paper/entity/activation/ActivationRange.java b/io/papermc/paper/entity/activation/ActivationRange.java
+index 45b17a4fbb7f4941f23f5bf4983f9eccf425b73f..2237f712668587f597c5a67e9aa9c01cf464a813 100644
 --- a/io/papermc/paper/entity/activation/ActivationRange.java
 +++ b/io/papermc/paper/entity/activation/ActivationRange.java
-@@ -196,7 +196,29 @@ public final class ActivationRange {
+@@ -196,7 +196,26 @@
                  } else {
                      entity.activatedPriority = 1;
                  }
                  // Pufferfish end
-+
 +                // Leaf start - Density-based AI throttle
-+                // MUST run AFTER the Pufferfish/DAB block above, which sets activatedPriority
-+                // unconditionally. This block only ever RAISES activatedPriority for entities
-+                // in high-density chunks, so it composes correctly with whatever DAB decided.
++                // Density throttle: when too many entities are stacked in one chunk,
++                // raise activatedPriority so the herd ticks at 1/N rate. Composes
++                // with DAB above (only ever RAISES, never lowers).
 +                if (org.dreeam.leaf.config.modules.opt.DensityAIThrottle.enabled) {
 +                    int chunkEntityCount = entity.getOrComputeChunkEntityCount();
 +                    int threshold = org.dreeam.leaf.config.modules.opt.DensityAIThrottle.entityThreshold;
@@ -49,10 +25,8 @@ diff --git a/io/papermc/paper/entity/activation/ActivationRange.java b/io/paperm
 +                        int divisor = org.dreeam.leaf.config.modules.opt.DensityAIThrottle.throttleDivisor;
 +                        int scalingCap = org.dreeam.leaf.config.modules.opt.DensityAIThrottle.scalingCap;
 +                        if (scalingCap > 0 && chunkEntityCount > scalingCap) {
-+                            // Scale the divisor linearly past the cap so a 900-mob chunk throttles harder than a 100-mob chunk.
 +                            divisor = divisor * chunkEntityCount / scalingCap;
 +                        }
-+                        // Only ever RAISE activatedPriority; never lower what DAB or the default set.
 +                        if (divisor > entity.activatedPriority) {
 +                            entity.activatedPriority = divisor;
 +                        }
@@ -63,44 +37,30 @@ diff --git a/io/papermc/paper/entity/activation/ActivationRange.java b/io/paperm
          }
      }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
+index acaaf7d8648bc9d55721ee35bcea619e63a26005..1b3d5745c7342e2e3634722542e10b4a3ddd92db 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -856,6 +856,7 @@ public class ServerLevel extends Level implements ServerEntityGetter, WorldGenLe
+@@ -1040,6 +1040,7 @@
              this.entityTickList
                  .forEach(
                      entity -> {
-+                        entity.cachedChunkEntityCount = -1; // Leaf - density AI throttle (reset cache each tick)
                          entity.activatedPriorityReset = false; // Pufferfish - DAB
++                        entity.cachedChunkEntityCount = -1; // Leaf - density AI throttle (reset cache each tick)
                          if (!entity.isRemoved()) {
                              if (!tickRateManager.isEntityFrozen(entity)) {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
+index 621006ced1b053c44ecc2187e03635bc188c58c3..ec49a17756c518347503acd976577d6d54ea5444 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -370,6 +370,34 @@ public abstract class Entity implements SyncedDataHolder, DebugValueSource, Name
+@@ -378,7 +378,18 @@
      public boolean fixedPose = false; // Paper - Expand Pose API
-     private final int despawnTime; // Paper - entity despawn time limit
+     public final int despawnTime; // Paper - entity despawn time limit // Leaf - Rewrite entity despawn time - private -> public
      public int totalEntityAge; // Paper - age-like counter for all entities
+     private int lastTickTime; // Leaf - Rewrite entity despawn time
      public boolean activatedPriorityReset = false; // Pufferfish - DAB
      public int activatedPriority = org.dreeam.leaf.config.modules.opt.DynamicActivationofBrain.maximumActivationPrio; // Pufferfish - DAB (golf score)
 +    // Leaf start - Density-based AI throttle
-+    /**
-+     * Per-tick cache of the entity count in this entity's chunk. -1 = not yet
-+     * computed this tick. Reset to -1 every tick in ServerLevel#tick alongside
-+     * {@link #activatedPriorityReset}. Lazily filled by
-+     * {@link #getOrComputeChunkEntityCount()} only when density throttle is on.
-+     */
 +    public int cachedChunkEntityCount = -1;
-+
-+    /**
-+     * Returns the number of entities in this entity's chunk, cached per tick.
-+     * The cache is invalidated every server tick in ServerLevel#tick. When the
-+     * density throttle is disabled this method is never called, so the cost is
-+     * zero. When enabled, the cost is at most one {@code getEntities().size()}
-+     * call per entity per tick — and only for entities being activated (i.e.
-+     * near a player), since this is invoked from the ActivationRange loop.
-+     *
-+     * @return chunk entity count, or 0 if the chunk is not loaded
-+     */
 +    public int getOrComputeChunkEntityCount() {
 +        if (this.cachedChunkEntityCount != -1) {
 +            return this.cachedChunkEntityCount;

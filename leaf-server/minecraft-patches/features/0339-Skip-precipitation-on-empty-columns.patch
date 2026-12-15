@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Snowey <noreply@snowey.local>
+Date: Tue, 15 Dec 2026 12:00:00 +0000
+Subject: [PATCH] 0339-Skip-precipitation-on-empty-columns
+
+(Regenerated with exact context from decompiled source.)
+
+diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
+index acaaf7d8648bc9d55721ee35bcea619e63a26005..6e9016c4eca7eb6dc7aeaa80036d70e73e306518 100644
+--- a/net/minecraft/server/level/ServerLevel.java
++++ b/net/minecraft/server/level/ServerLevel.java
+@@ -1232,6 +1232,16 @@
+         ProfilerFiller profilerFiller = Profiler.get();
+         profilerFiller.push("iceandsnow");
+ 
++        // Leaf start - Radium: skip precipitation on empty chunk columns
++        boolean leaf$skipPrecipitation = false;
++        if (org.dreeam.leaf.config.modules.opt.RadiumPerformance.skipPrecipitationOnEmptyColumns) {
++            leaf$skipPrecipitation = true;
++            for (LevelChunkSection section : chunk.getSections()) {
++                if (!section.hasOnlyAir()) { leaf$skipPrecipitation = false; break; }
++            }
++        }
++        // Leaf end - Radium: skip precipitation on empty chunk columns
++
+         final int rate = org.dreeam.leaf.config.modules.gameplay.IceAndSnowChance.iceAndSnowChance; // Leaf - configurable ice and snow tick chance
+-        if (!this.paperConfig().environment.disableIceAndSnow) { // Paper - Option to disable ice and snow
++        if (!leaf$skipPrecipitation && !this.paperConfig().environment.disableIceAndSnow) { // Paper - Option to disable ice and snow // Leaf - Radium: skip precipitation on empty columns
+         for (int i = 0; i < randomTickSpeed; i++) {
