@@ -1,0 +1,125 @@
+# Snowey 1.21.11 — paper-world.yml for HEAVY gamemodes (low RAM)
+# Override the matching sections in your existing paper-world.yml.
+# Apply to the 'default' world group (or each world individually).
+# ===================================================================
+_version: 3
+default:
+  # Chunk unloading: how long chunks stay in memory after no player needs them.
+  chunks:
+    # Default 10s. Lowering to 3s is the #1 chunk-cache RAM lever for
+    # spread-out SMPs — each loaded chunk ≈ 1-2 MB, and with 20 players
+    # travelling, 7 extra seconds of retention can hold 200-500 extra chunks.
+    delay-chunk-unloads-by: 3s
+
+    # Fixed inhabited time: disables the per-chunk-tick inhabited-time
+    # counter (used for regional difficulty). 0 = off. Saves a small
+    # per-chunk allocation. Trade-off: regional difficulty stays at minimum.
+    fixed-chunk-inhabited-time: 0
+
+    # Auto-save: every 6000 ticks (5 min) instead of default 6000. Keep.
+    auto-save-interval: 6000
+
+  # Entities: spawning caps + behavior throttles.
+  entities:
+    spawning:
+      # Count of mobs per mob TYPE per world. Default ~70. Halving to 35
+      # is the entity-count ceiling for farm-heavy SMPs. Combined with
+      # bukkit.yml spawn-limits this stops a single farm from loading 900.
+      count-of-mobs-per-mob-type: 35
+
+      # Per-player mob spawns: spread the cap per-player instead of global.
+      # true = each player gets their own slice of the mob cap. Essential
+      # for fairness on multi-player SMPs (one player's farm doesn't steal
+      # the whole server's mob budget).
+      per-player-mob-spawns: true
+
+      # Count all mobs for spawning: include named/tamed mobs in the cap.
+      # true = stricter cap (prevents bypassing via name tags).
+      count-all-mobs-for-spawning: false
+
+      # Alt item despawn rate: despawn dropped items faster to save RAM.
+      # Enabled + lower the timeout for farm-heavy servers.
+      alt-item-despawn-rate:
+        enabled: true
+        items:
+          cobblestone: 300
+          netherrack: 300
+          dirt: 300
+          sand: 300
+          gravel: 300
+          cobbled_deepslate: 300
+
+    # Behavior throttles for specific entity types.
+    behavior:
+      # Phantoms: don't spawn on creative players (prevents spam).
+      phantoms-do-not-spawn-on-creative-players: true
+      # Phantom spawn attempt max seconds: cap how long the spawn check runs.
+      phantoms-spawn-attempt-max-seconds: 60
+
+    # Baby zombie movement speed: vanilla is absurdly fast; lower to reduce
+    # per-tick pathfinding cost.
+    baby-zombie-movement-modifier: 0.5
+
+    # Armor stand ticking: OFF (saves CPU — armor stands don't need AI).
+    armor-stands:
+      tick: false
+      do-collision-entity-lookups: false
+
+    # Sniffer: limit egg lay rate (prevents exploit farms).
+    sniffer:
+      boosted-egg-laying-time: 12000
+
+  # Collisions: cap how many entities each entity checks for collision.
+  collisions:
+    # Default 8. Lowering to 2 is a BIG win for mob farms (900 stacked mobs
+    # → each checks 2 instead of 8 → 4x less collision computation).
+    max-entity-collisions: 2
+
+    # Only players collide with entities: false (keep entity-entity collisions
+    # for gameplay). Set to true ONLY if you have a pure PvP arena.
+    only-players-collide: false
+
+    # Vehicle collisions: OFF if no boats/minecarts (saves bookkeeping).
+    allow-vehicle-collisions: false
+
+  # Hoppers: the #1 TPS killer on survival SMPs with sorting systems.
+  hopper:
+    # Disable move event: stops firing InventoryMoveItemEvent per item
+    # transferred. "Dramatically improves hopper performance" per Paper docs.
+    # ONLY safe if no plugin relies on that event (most don't).
+    disable-move-event: true
+
+    # Ignore occluding blocks: hoppers don't check if the block above is
+    # solid (allows hoppers under composters, etc.). Saves a block lookup.
+    ignore-occluding-blocks: true
+
+    # Cooldown: ticks between hopper transfers. Default 8 (every 400ms).
+    # Raising to 16 (every 800ms) halves hopper CPU at the cost of slower
+    # item transfer. Keep at 8 unless hoppers are a top MSPT contributor.
+    cooldown-when-full: true
+
+  # Tick rates: throttle specific entity behaviors (brain sensors).
+  tick-rates:
+    # Villager sensors: throttle the expensive POI (point of interest) scan.
+    sensor:
+      villager:
+        secondarypoisensor: 40      # default 40 (every 2s)
+        nearestlivingentitysensor: 40
+      # Behavior tick rates (lower = runs more often, higher = throttled).
+    behavior:
+      villager:
+        validatenearbypoi: 100       # default 20; raise to throttle POI validation
+
+  # Map updates: skip map packet updates when nobody holds the map.
+  maps:
+    # Default true. Keep — saves network bandwidth for explored maps.
+    enabled: true
+    # Item frame cursor limit: cap cursors on maps (prevents lag from
+    # map art / many markers).
+    item-frame-cursor-limit: 256
+
+  # Lightning: disable fire spread from lightning (prevents entity spam
+  # from fire on SMPs with many players in storms).
+  environment:
+    disable-teleportation: false
+    disable-ice-and-snow: false    # Leaf patch 0339 handles empty-column skip

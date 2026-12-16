@@ -47,6 +47,11 @@ Download Leaf from our [Website](https://www.leafmc.one/download) or get latest 
 ## 📄 Documentation
 Documentation about how to use/configure Leaf: [Leaf Docs](https://www.leafmc.one/docs/getting-started)
 
+**Snowey-specific tuning guides:**
+- [Heavy Gamemode Optimization](docs/HEAVY-GAMEMODE-OPTIMIZATION.md) — config bundle for super-heavy SMPs (mob farms, 900+ entities) on low RAM (4-6 GB)
+- [JVM Preset Profiles](docs/JVM-PRESETS.md) — GC tuning + metaspace fix for every RAM size
+- [Earth SMP Tuning](docs/EARTH-SMP-TUNING.md) — the original scenario this fork was tuned for
+
 ## 📦 Building
 Building a Paperclip JAR for distribution:
 ```bash

@@ -1,0 +1,41 @@
+# Snowey 1.21.11 — spigot.yml for HEAVY gamemodes (low RAM)
+# Override the matching sections in your existing spigot.yml.
+# ===================================================================
+world-settings:
+  default:
+    # Entity activation range (blocks): entities beyond this are INACTIVE
+    # and skip AI entirely (complementary to Leaf's DAB which is dynamic).
+    # Defaults: animals=32, monsters=32, misc=16, water=16, villagers=32, flying=16.
+    # Tighter ranges = more inactive entities = less CPU. Combined with DAB
+    # this compounds — DAB throttles active entities, these shrink the
+    # active set.
+    entity-activation-range:
+      animals: 16
+      monsters: 24
+      misc: 8
+      water: 8
+      villagers: 16
+      flying: 48
+
+    # Mob spawn range (chunks): how far from a player natural spawns are
+    # checked. 4 = 8x8 chunk area (default 4). Lower = fewer chunks scanned
+    # per spawn attempt. Keep at 4; lowering to 2 makes spawns too sparse.
+    mob-spawn-range: 4
+
+    # Max tick time (ms): if a single tick exceeds this for entity or tile
+    # entity processing, the server ABANDONS the rest and logs a warning.
+    # 1000ms = generous; prevents a single bad tick from cascading into
+    # a 47-second hang. Keep defaults.
+    max-tick-time:
+      entity: 1000
+      tile: 1000
+
+    # Entity tracking range (blocks): how far entities are SENT to clients.
+    # Lowering saves tracker CPU + packet bandwidth. Defaults are already
+    # tuned; only lower if network is a bottleneck.
+    entity-tracking-range:
+      players: 48
+      animals: 48
+      monsters: 48
+      misc: 32
+      other: 64

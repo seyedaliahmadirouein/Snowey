@@ -1,0 +1,47 @@
+# Snowey 1.21.11 — paper-global.yml for HEAVY gamemodes (low RAM)
+# Override the matching sections in your existing paper-global.yml.
+# ===================================================================
+
+# Chunk system: async chunk I/O workers + region file cache.
+chunk-system:
+  # Region file cache: how many .mca/.linear files stay mmap'd at once.
+  # Default 256 is wasteful on low RAM. 64 saves ~50-100 MB on spread-out
+  # worlds. Raise to 128 if you see chunk-load stutters.
+  region-file-cache-size: 64
+
+  # Worker threads: async chunk gen/load/save threads. Default -1 = auto
+  # (uses core count). On a 4-core low-RAM box, cap to 2 so chunk workers
+  # don't compete with the main tick thread for memory bandwidth.
+  # Set to (core_count - 2) on a dedicated box.
+  worker-threads: 2
+
+  # Generation threads: chunk GENERATION (terrain) workers. Lower on low RAM
+  # to avoid heap spikes during pre-gen / world border fill.
+  gen-parallelism: 2
+
+# Player auto-save: serialize player .dat files periodically.
+player-auto-save:
+  # Rate (ticks) between auto-saves. Default -1 = every ~tick-ish.
+  # 6000 = every 5 min. Prevents a save-burst that spikes heap on 50 players.
+  rate: 6000
+  # Max players saved per tick. 2 = spread the save over 25 ticks.
+  max-per-tick: 2
+
+# Packet limiter: protect against packet floods from mob-farm entity spam.
+packet-limiter:
+  all-packets:
+    # Max packets per player per interval. 500/7s is the Paper default.
+    # Lower to 300/7s if a modded client or farm is flooding packets.
+    max-packet-rate: 500
+    interval: 7.0
+  # Kick on violation (prevents a single client from stalling the server).
+  kick-message: '<red>Your client is sending too many packets!'
+
+# Misc: cap joins per tick to prevent restart heap spikes.
+misc:
+  max-joins-per-tick: 5
+
+# Timings: turn OFF in production (it adds per-event overhead).
+timings:
+  enabled: false
+  verbose: false

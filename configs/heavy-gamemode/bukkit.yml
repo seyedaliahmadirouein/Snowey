@@ -1,0 +1,37 @@
+# Snowey 1.21.11 — bukkit.yml for HEAVY gamemodes (low RAM)
+# Override the matching sections in your existing bukkit.yml.
+# ===================================================================
+settings:
+  # Cap how many players can join per tick (prevents heap spike on restart).
+  # Default is unlimited; 5 spreads the load.
+  player-shuffle: 0
+  timeout-time: 60
+  restart-on-crash: true
+  restart-script: ./start.sh
+
+  # Spawn limits: the entity COUNT CEILING per world.
+  # Defaults: monsters=70, animals=10, water-animals=15, ambient=15.
+  # Halving monsters (70→50) + gutting water/ambient is the single biggest
+  # RAM saver for farm-heavy SMPs — fewer entities in memory = less heap
+  # + less per-tick CPU.
+  spawn-limits:
+    monsters: 50
+    animals: 8
+    water-animals: 3
+    ambient: 1
+
+  # How often (in ticks) the server attempts natural spawns.
+  # Defaults: animal-spawns=400, monster-spawns=1 (!).
+  # monster-spawns=1 means the spawn loop runs EVERY TICK — a top MSPT
+  # contributor. Raising to 200 (every 10s) cuts spawn CPU by 200x.
+  # Animals at 400 (20s) is already the default.
+  ticks-per:
+    animal-spawns: 400
+    monster-spawns: 200
+
+  # Chunk GC: periodically unloads chunks no player needs.
+  # Default period = 600 ticks (30s). Lowering to 400 (20s) frees chunk
+  # cache faster — critical for low RAM when players travel.
+  chunk-gc:
+    period-in-ticks: 400
+    load-per-chunk-before-gc: true

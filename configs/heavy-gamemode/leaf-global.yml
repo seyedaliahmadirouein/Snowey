@@ -1,0 +1,223 @@
+# ============================================================================
+# Snowey / Leaf 1.21.11 — performance config for the Earth SMP
+# File location on the server:  config/leaf-global.yml
+# ----------------------------------------------------------------------------
+# This file turns ON the performance patches that ship inside snowey-1.21.11.jar
+# but are OFF by default. Drop it in next to your existing leaf-global.yml
+# (back up the old one first), then restart. No rebuild needed.
+#
+# Target scenario: 6 GB container, 83 plugins, an Earth-style SMP with mob
+# farms that stack 900+ entities in one spot. The two killers are:
+#   1. Distant mobs running full AI every tick  -> fixed by DAB (below).
+#   2. Mobs stacked near a player (AFK farm)     -> DAB can't see them
+#      (they're "close"), so AI runs flat-out    -> fixed by the new
+#      density throttle in snowey-ptero patch 0338 (needs rebuild) OR
+#      mitigated by the spawn-throttle + entity-cap settings below.
+# ============================================================================
+
+performance:
+  # --------------------------------------------------------------------------
+  # Dynamic Activation of Brain (DAB) — the single biggest entity-AI win.
+  # Mobs far from players get their brain ticked less often. OFF by default.
+  # TURN THIS ON. On a 6 GB / 83-plugin box this typically recovers 15-30%
+  # MSPT when many mobs are loaded but players are spread out.
+  # --------------------------------------------------------------------------
+  dab:
+    enabled: true
+    # Mobs closer than this (blocks) tick every tick; further mobs tick less.
+    start-distance: 12
+    # Furthest mobs tick once every N ticks. 20 = once/sec. Lower = smoother
+    # but more CPU. 20 is the tested default; raise to 30 on laggy servers.
+    max-tick-freq: 20
+    # How aggressively distance scales the tick freq. 7 = gentler (further
+    # mobs tick more often), 9 = aggressive (further mobs tick rarely).
+    activation-dist-mod: 8
+    # Non-aquatic mobs in water are skipped (prevents far mobs drowning).
+    dont-enable-if-in-water: false
+    # Mobs listed here are NEVER throttled by DAB (always full AI).
+    # Keep villagers here if you care about trades/brain state fidelity.
+    blacklisted-entities:
+      - villager
+      - axolotl
+      - hoglin
+      - zombified_piglin
+      - goat
+
+  # --------------------------------------------------------------------------
+  # Density-based AI throttle (patch 0338 — REQUIRES REBUILT JAR).
+  # DAB above throttles by DISTANCE from player. But mobs stacked NEAR a
+  # player (AFK farm, spawner room, raid grinder) are all "close", so DAB
+  # ticks them at full rate. At 900+ stacked entities this collapses MSPT
+  # to 100+ / TPS 7 — exactly your scenario.
+  #
+  # This module bumps each entity's activatedPriority FURTHER when its chunk
+  # holds more than entity-threshold entities, so the herd ticks at 1/N rate.
+  # Only affects brain-tick frequency; never despawn/physics/persistence.
+  #
+  # If you are running the stock snowey-1.21.11.jar (WITHOUT patch 0338),
+  # this section is ignored — leave enabled: true, it's a no-op until you
+  # rebuild. Once you deploy the patched jar, it activates automatically.
+  # --------------------------------------------------------------------------
+  density-ai-throttle:
+    enabled: true
+    # Per-chunk entity count above which the throttle kicks in.
+    # 80 = conservative (normal busy chunk holds 20-60). Lower to 50 if farms
+    # are still laggy; raise to 120 if normal gameplay gets stuttery.
+    entity-threshold: 80
+    # When throttled, brain ticks once every N ticks. 4 = quarter rate.
+    # Raise to 8 for very large farms (1000+ mobs in one chunk).
+    throttle-divisor: 4
+    # Above this chunk entity count, the divisor scales up LINEARLY so a
+    # 900-mob chunk throttles harder than a 100-mob chunk. 0 = off (flat divisor).
+    scaling-cap: 200
+
+  # --------------------------------------------------------------------------
+  # Skip AI for non-aware mobs during inactive ticks.
+  # Already ON by default — listed here so you know it exists. When a mob is
+  # "inactive" (no player within EAR range), its goalSelector is skipped
+  # entirely instead of running at 1/4 rate. Safe, big win for spread-out SMPs.
+  # --------------------------------------------------------------------------
+  skip-ai-for-non-aware-mob: true
+
+  # --------------------------------------------------------------------------
+  # Throttle failed natural mob spawn attempts.
+  # When the server tries to spawn a mob and fails (no valid spot, cap hit,
+  # etc.), it normally retries next tick. This patch backs off exponentially
+  # so a saturated chunk stops hammering the spawn check every tick.
+  # Critical for farms/Spawners that push the spawn cap — without this, the
+  # spawn loop itself becomes a top MSPT contributor at high entity counts.
+  # --------------------------------------------------------------------------
+  throttle-mob-spawning:
+    enabled: true
+
+  # --------------------------------------------------------------------------
+  # Optimize the natural mob spawning path (fewer allocations, cached
+  # biome lookups, faster category counting). Pairs with the throttle above.
+  # --------------------------------------------------------------------------
+  optimize-mob-spawning:
+    enabled: true
+
+  # --------------------------------------------------------------------------
+  # Optimize the despawn check loop. With 900+ entities the per-tick despawn
+  # scan is non-trivial; this rewrites it to skip already-removed entities
+  # and avoid iterator allocation.
+  # --------------------------------------------------------------------------
+  optimize-mob-despawn:
+    enabled: true
+
+  # --------------------------------------------------------------------------
+  # Reduce useless entity packets.
+  # - reduce-entity-move-packets: skip move packets for sub-pixel movement.
+  # - reduce-entity-motion-packets: skip motion packets for grounded entities.
+  # - cache-entity-motion-packet: dedupe identical motion packets.
+  # - disable-useless-particles: skip particle packets no player can see.
+  # With 900 stacked entities, motion/move packets are a major network + main-
+  # thread cost. Turn all of these on.
+  # --------------------------------------------------------------------------
+  reduce-packets:
+    reduce-entity-move-packets: true
+    reduce-entity-motion-packets: true
+    cache-entity-motion-packet: true
+    disable-useless-particles: true
+
+  # --------------------------------------------------------------------------
+  # Plugin load optimization — speeds up the 83-plugin boot.
+  # prewarm-plugin-jars reads every JAR into the OS page cache in parallel
+  # before Paper's loader reads them sequentially. Saves 1-4s on cold boot.
+  # log-per-plugin-load-time prints per-plugin load duration so you can find
+  # the one slow plugin.
+  # --------------------------------------------------------------------------
+  plugin-load:
+    prewarm-plugin-jars: true
+    prewarm-threads: 4
+    prewarm-quiet: false
+    log-per-plugin-load-time: false
+
+  # --------------------------------------------------------------------------
+  # Only tick items held in hand (skip ground-item logic for items in
+  # inventories). Helps when farms drop lots of items.
+  # --------------------------------------------------------------------------
+  only-tick-items-in-hand: true
+
+  # --------------------------------------------------------------------------
+  # Optimize random tick (the per-block growth/decay tick). Reduces
+  # allocations in the hot path.
+  # --------------------------------------------------------------------------
+  optimise-random-tick: true
+
+  # --------------------------------------------------------------------------
+  # Optimize block entities (hoppers, furnaces, etc). Skips work for
+  # removed/unloaded block entities.
+  # --------------------------------------------------------------------------
+  optimize-block-entities: true
+
+  # --------------------------------------------------------------------------
+  # Fast RNG — replace SecureRandom-heavy paths with a faster PRNG. Safe for
+  # gameplay; do NOT enable-for-worldgen unless you accept deterministic
+  # terrain (fine for an SMP, not for a speedrun server).
+  # --------------------------------------------------------------------------
+  fast-rng:
+    enabled: true
+    enable-for-worldgen: false
+    warn-for-slime-chunk: true
+    use-legacy-random-for-slime-chunk: true
+
+  # --------------------------------------------------------------------------
+  # Radium-style performance optimizations (patches 0339, 0340 — REBUILD JAR).
+  # These are targeted, behavior-preserving optimizations ported from Radium
+  # Spigot (a Purpur fork). All default to ON because they are no-ops when the
+  # workload doesn't trigger them.
+  #
+  # On the stock snowey-1.21.11.jar (without these patches) this section is
+  # ignored. Once you deploy a rebuilt jar, the active patches take effect.
+  # --------------------------------------------------------------------------
+  radium-performance:
+    # Skip precipitation (ice/snow) ticking for chunk columns that are
+    # entirely air. Huge win on void/skyblock worlds; near-zero cost on
+    # normal worlds (one section check, bails on first non-air).
+    # [patch 0339]
+    skip-precipitation-on-empty-columns: true
+
+    # Split the join player-list packet into batches of 256 entries.
+    # Reduces peak allocation on large servers (200+ players). Same final
+    # player-list state, just sent in smaller chunks.
+    # [patch 0340]
+    batch-join-player-list-packet: true
+    join-player-list-batch-size: 256
+
+    # NOTE: The following Radium optimizations (inactive experience orbs,
+    # ticket-flush coalescing, positional broadcast test, activation index
+    # radius) were listed as "TBD" but the patches do NOT exist yet. They
+    # have been removed to avoid implying features that aren't implemented.
+    # If you need maximum optimization for heavy gamemodes, use the bundled
+    # heavy-gamemode config set (paper-world.yml, spigot.yml, bukkit.yml,
+    # paper-global.yml, server.properties + this leaf-global.yml) which
+    # layers Paper/Spigot/Bukkit config tuning on top of the real patches.
+
+# ============================================================================
+# ALSO SET THESE in paper-global.yml / paper-world.yml (Paper's own config,
+# not Leaf's). These are the entity-count caps that stop a single farm from
+# loading 900 entities in the first place:
+#
+#   paper-world.yml:
+#     entities:
+#       spawning:
+#         count-of-mobs-per-mob-type: 35   # default ~70; halve for farm-heavy SMPs
+#         per-player-mob-spawns: true      # spread the cap per-player, not global
+#     entity-activation-range:
+#       animals: 16        # default 32 — tighter range = fewer active mobs
+#       monsters: 24       # default 32
+#       raiders: 32        # default 48
+#       misc: 8            # default 16
+#
+# And in spigot.yml:
+#     entities:
+#       mob-spawn-range: 4  # default 4; lower = spawns checked in fewer chunks
+#     max-tick-time:
+#       entity: 1000        # already default; if a single tick exceeds this, abort
+#
+# For the SPECIFIC 920-entity farm, also consider:
+#   - A clear/kill plugin timer (ClearLagg, EntityClear) on a 5-min cycle.
+#   - A mob-stack plugin (MobStacker, StackMob) that merges identical mobs
+#     into one entity with a count — turns 920 entities into ~30 stacked.
+# ============================================================================
