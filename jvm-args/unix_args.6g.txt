@@ -1,0 +1,34 @@
+# ============================================================================
+# Snowey JVM args — G1GC profile for a 6 GB container (Earth SMP / small box)
+# ----------------------------------------------------------------------------
+# Use this if your panel gives the server ~6 GB RAM.
+# File: unix_args.txt (Pterodactyl/Pelican "Java Arguments" field, one per line)
+#
+# Startup command (panel "Startup Command"):
+#   java -Xms128M -XX:MaxRAMPercentage=95.0 -Dterminal.jline=false -Dterminal.ansi=true $( [[ -f unix_args.txt ]] && printf %s "@unix_args.txt" || printf %s "-jar server.jar" )
+# ============================================================================
+-Xmx3800M
+-Xms128M
+# Do NOT pin -Xms=-Xmx on a tight 6 GB box: committing all 3.8 GB up front
+# can trip the cgroup OOM-killer. Let the heap grow on demand.
+-XX:+UseG1GC
+-XX:+ParallelRefProcEnabled
+-XX:MaxGCPauseMillis=200
+-XX:+UnlockExperimentalVMOptions
+-XX:G1NewSizePercent=30
+-XX:G1MaxNewSizePercent=40
+-XX:G1HeapRegionSize=4M
+-XX:G1ReservePercent=20
+-XX:G1HeapWastePercent=5
+-XX:G1MixedGCCountTarget=4
+-XX:InitiatingHeapOccupancyPercent=20
+-XX:SurvivorRatio=32
+-XX:+PerfDisableSharedMem
+-XX:MaxTenuringThreshold=1
+-XX:MetaspaceSize=512M
+-XX:MaxMetaspaceSize=1G
+-XX:MaxDirectMemorySize=768M
+-XX:ReservedCodeCacheSize=256M
+-XX:+ExitOnOutOfMemoryError
+-Dfile.encoding=UTF-8
+-DuseNativeTransport=true

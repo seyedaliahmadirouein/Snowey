@@ -190,6 +190,16 @@ java -Xms12g -Xmx12g \
 - **`-XX:MaxTenuringThreshold=1` + `SurvivorRatio=32`**: Aikar's tuning for
   short-lived MC objects. Most MC allocations die young; this promotes
   survivors quickly to avoid copying.
+- **`-XX:MetaspaceSize=512M` + `-XX:MaxMetaspaceSize=1G`** (in the standalone
+  `jvm-args/unix_args*.txt` profiles, not the generated `start.sh`): 83 plugins
+  + dynamic lambdas load a lot of classes. Capping at 512M (the old value)
+  caused catastrophic 47-second main-thread hangs — the JVM ran full metadata
+  GCs before defining new lambda classes (`defineClass0` stalls seen in
+  voicechat's `cleanupGroups` and the JDK HttpClient error path). The 1G cap
+  stops the stalls; metaspace grows on demand so actual usage is ~400–600M,
+  not the full 1G. If you use the generated `start.sh` (which omits metaspace
+  flags), the JVM defaults to unlimited metaspace — also fine, but watch the
+  cgroup on a tight box.
 
 ### What's NOT in here and why
 

@@ -1,0 +1,82 @@
+# Snowey 1.21.11 — default JVM arguments for Pterodactyl / Pelican / Panelbox
+# ---------------------------------------------------------------------------
+# This file is consumed by the panel launch command:
+#   java -Xms128M -XX:MaxRAMPercentage=95.0 -Dterminal.jline=false \
+#        -Dterminal.ansi=true @unix_args.txt
+# Java expands @unix_args.txt inline (one token per line, '#' = comment).
+#
+# Profile: G1GC DEFAULT  — balanced throughput + latency, the safe choice for
+#          a 6 GB container running 83 plugins on an Earth-style SMP.
+#
+# Target: 6 GB container, 83 plugins, Java 21 (Temurin 21.0.x), Linux x86_64.
+# Swap the file with unix_args.zgc.txt or unix_args.throughput.txt to switch
+# profiles — just overwrite unix_args.txt with the one you want.
+#
+# MEMORY BUDGET (6 GB container — see README for the full table):
+#   Heap -Xmx 3800M  +  Metaspace ≤1G (grows on demand, actual ~400-600M)
+#   +  Direct 768M  +  CodeCache 256M  +  thread stacks ~175M
+#   +  JVM/native ~200M  =  ~5.9 GB JVM worst-case  +  OS/container ~300M
+#   =  ~6.2 GB worst-case.  Metaspace does NOT pre-allocate, so real usage
+#   is ~5.7 GB.  The 1G cap (was 512M) fixes catastrophic defineClass0 stalls.
+#
+# WHY -Xmx OVERRIDES THE PANEL'S MaxRAMPercentage=95.0:
+#   The panel passes -XX:MaxRAMPercentage=95.0 BEFORE @unix_args.txt.
+#   Our explicit -Xmx3800M comes AFTER, and Java always lets -Xmx win
+#   (verified: MaxHeapSize takes the -Xmx value, not the percentage).
+#   This is what stops the OOM-kill: 95% of 6 GB = 5.7 GB heap alone,
+#   which left nothing for Metaspace + Netty + the OS, so the cgroup
+#   killed the process (exit 137).
+# ---------------------------------------------------------------------------
+
+# ---- heap sizing (overrides panel's 95% — explicit -Xmx wins) ----
+-Xms128M
+-Xmx3800M
+# Do NOT pin -Xms=-Xmx on a tight 6 GB box: committing all 3.8 GB up front
+# can itself trip the cgroup OOM-killer. Let the heap grow on demand.
+
+# ---- GC: G1GC (default in Java 21, but pin it explicitly) ----
+-XX:+UseG1GC
+-XX:MaxGCPauseMillis=150
+-XX:G1HeapRegionSize=4M
+
+# ---- string dedup (saves 100-300 MB with many plugins holding config text) ----
+-XX:+UseStringDeduplication
+
+# ---- Metaspace: 83 plugins + dynamic lambdas need REAL headroom ----
+# Was MaxMetaspaceSize=512M — caused catastrophic 47s main-thread hangs: the
+# JVM ran full metadata GCs before defining new lambda classes (defineClass0
+# stalls seen in voicechat cleanupGroups + JDK HttpClient error handling).
+# 1G cap stops the stalls; metaspace grows on demand so actual usage is
+# ~400-600M, not the full 1G.
+-XX:MetaspaceSize=512M
+-XX:MaxMetaspaceSize=1G
+
+# ---- code cache (plugin bytecode is JIT-compiled) ----
+-XX:InitialCodeCacheSize=64M
+-XX:ReservedCodeCacheSize=256M
+
+# ---- thread stack (Minecraft + Netty use many threads) ----
+-XX:ThreadStackSize=896
+
+# ---- network / NIO direct buffers (Netty, packet handling) ----
+# Capped at 768M so a misbehaving plugin cannot blow the container cgroup.
+-XX:MaxDirectMemorySize=768M
+-Dio.netty.maxDirectMemory=805306368
+-Dio.netty.allocator.type=unpooled
+-Dio.netty.noPreferDirect=false
+
+# ---- GC logging (write to gc.log, rotate; safe to delete) ----
+-Xlog:gc*:file=gc.log:time,uptime,level,tags:filecount=5,filesize=10M
+
+# ---- safety: exit cleanly on OOM instead of being SIGKILL'd mid-tick ----
+# Exit code 3 lets the panel restart the server; SIGKILL (137) can corrupt
+# chunks being written. The panel restarts on either, but 3 is safer.
+-XX:+ExitOnOutOfMemoryError
+-XX:+UnlockExperimentalVMOptions
+-XX:+DisableExplicitGC
+-Dfile.encoding=UTF-8
+-Dsun.jnu.encoding=UTF-8
+
+# ---- launch the server (MUST be last two lines) ----
+-jar
+server.jar

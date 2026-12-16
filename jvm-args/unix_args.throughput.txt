@@ -1,0 +1,61 @@
+# Snowey 1.21.11 — HIGH-THROUGHPUT JVM arguments (alternative profile)
+# ---------------------------------------------------------------------------
+# Profile: Throughput — maximizes raw TPS ceiling at the cost of longer (but
+#          rarer) GC pauses. Best for SMPs with heavy farms/redstone/entity
+#          density where average tick time matters more than worst-case.
+#
+# Trade-off: GC pauses can hit 100-300ms under pressure (vs ZGC's <1ms), but
+# average tick time is ~5% lower. Choose this if your server is CPU-bound on
+# game logic, not GC-bound.
+#
+# TO USE: copy this over unix_args.txt, then restart the server.
+#
+# MEMORY BUDGET (6 GB container):
+#   Heap -Xmx 3900M  +  Metaspace ≤1G (grows on demand, actual ~400-600M)
+#   +  Direct 768M  +  CodeCache 256M  +  thread stacks ~175M
+#   +  JVM/native ~200M  =  ~5.9 GB JVM worst-case  +  OS/container ~300M
+#   =  ~6.2 GB worst-case.  Metaspace does NOT pre-allocate, so real usage
+#   is ~5.7 GB.  The 1G cap (was 512M) fixes catastrophic defineClass0 stalls.
+# ---------------------------------------------------------------------------
+
+# ---- heap sizing (explicit -Xmx overrides the panel's MaxRAMPercentage=95) ----
+-Xms128M
+-Xmx3900M
+# Pin heap for predictable throughput on a dedicated box:
+# -Xms3900M
+
+# ---- GC: Parallel (throughput collector, no pause target) ----
+-XX:+UseParallelGC
+
+# ---- string dedup ----
+-XX:+UseStringDeduplication
+
+# ---- Metaspace (83 plugins + dynamic lambdas — was 512M, caused 47s defineClass0 stalls) ----
+-XX:MetaspaceSize=512M
+-XX:MaxMetaspaceSize=1G
+
+# ---- code cache ----
+-XX:InitialCodeCacheSize=64M
+-XX:ReservedCodeCacheSize=256M
+
+# ---- thread stack ----
+-XX:ThreadStackSize=896
+
+# ---- direct memory (Netty) — capped so it cannot blow the cgroup ----
+-XX:MaxDirectMemorySize=768M
+-Dio.netty.maxDirectMemory=805306368
+-Dio.netty.allocator.type=unpooled
+
+# ---- GC logging ----
+-Xlog:gc*:file=gc.log:time,uptime,level,tags:filecount=5,filesize=10M
+
+# ---- safety: exit cleanly on OOM (exit 3) instead of SIGKILL (137) ----
+-XX:+ExitOnOutOfMemoryError
+-XX:+UnlockExperimentalVMOptions
+-XX:+DisableExplicitGC
+-Dfile.encoding=UTF-8
+-Dsun.jnu.encoding=UTF-8
+
+# ---- launch the server (MUST be last two lines) ----
+-jar
+server.jar
