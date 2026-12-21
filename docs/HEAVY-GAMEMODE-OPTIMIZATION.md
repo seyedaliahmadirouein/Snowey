@@ -136,6 +136,30 @@ python scripts/generate-heavy-gamemode-configs.py
 # Output goes to download/heavy-gamemode-configs/
 ```
 
+## The `forceloadsv` command (fixes the first-join TPS dip)
+
+The "first join after restart tanks TPS to 6" dip happens because everything
+the join path needs is cold: ~40 packet/codec classes load and JIT-compile,
+the recipe/tag sync snapshots compute for the first time, and a full
+view-distance ring of chunks reads from disk — all on the tick thread.
+
+Snowey ships a **first-join warmup** (build #27+):
+
+- **`forceloadsv`** (console) or **`/leaf forceloadsv`** (ops): preloads
+  join-path classes, recipe/tag snapshots, per-level join packets, and
+  wave-batches spawn chunks through the real async chunk pipeline.
+- **`performance.first-join-warmup.auto-run-on-boot: true`** (default): runs
+  the same warmup automatically ~5 s after boot — no command needed after a
+  restart.
+
+Tuning keys in `config/leaf-global.yml` under `performance.first-join-warmup`:
+`boot-delay-ticks` (100 = 5 s), `chunk-radius` (-1 = view distance, capped 16),
+`chunks-per-wave` (8 in flight), per-phase toggles, `log-progress`.
+
+This is a warmup, not a forceload: chunks are not ticketed and unload naturally
+per `chunks.delay-chunk-unloads-by`; page cache, region cache, light data and
+JIT code stay warm regardless.
+
 ## If you still have TPS issues after this
 
 1. **Run `/spark profiler`** for 5 minutes during the lag. It will show exactly
