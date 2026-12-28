@@ -1,30 +1,43 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Snowey <noreply@snowey.local>
-Date: Tue, 15 Dec 2026 12:00:00 +0000
+Date: Sun, 28 Dec 2026 13:30:00 +0000
 Subject: [PATCH] 0340-Batch-join-player-list-packet
 
-(Regenerated with exact context from decompiled source.)
+Radium port: batch the join player-list packet into chunks of 256
+(configurable). Owner-optimized single-path rewrite: instead of a
+two-branch if/else that duplicates the send call, the effective batch
+size falls back to the whole list when batching is disabled or the
+configured size is invalid, so Lists.partition yields exactly one
+partition and the packet is identical to vanilla. The configuredSize
+> 0 guard is load-bearing: Guava's Lists.partition throws
+IllegalArgumentException on size <= 0, and the config field is public
+static so a plugin could zero it at runtime. Lists.partition returns
+lazy subList views, so the allocation profile matches the previous
+manual subList loop. onlinePlayers is a local ArrayList snapshot
+(built at line 219), so partition views are safe here.
 
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index ccf2a7d2fbff4bfc9b6e4606059b4b2863071a08..8cb7e0001790d754f2a54c2d0997143c7d58b2de 100644
+index ccf2a7d2fbff4bfc9b6e4606059b4b2863071a08..a776b415dbf27217c99ebfbfabcd720c61fc865e 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -235,6 +235,17 @@
+@@ -235,6 +235,19 @@
          if (!onlinePlayers.isEmpty()) {
 -            player.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(onlinePlayers, player));
 +            // Leaf start - Radium: batch the join player-list packet into chunks of 256
-+            if (org.dreeam.leaf.config.modules.opt.RadiumPerformance.batchJoinPlayerListPacket && onlinePlayers.size() > org.dreeam.leaf.config.modules.opt.RadiumPerformance.joinPlayerListBatchSize) {
-+                int batchSize = org.dreeam.leaf.config.modules.opt.RadiumPerformance.joinPlayerListBatchSize;
-+                for (int i = 0; i < onlinePlayers.size(); i += batchSize) {
-+                    int end = Math.min(i + batchSize, onlinePlayers.size());
-+                    List<ServerPlayer> batch = onlinePlayers.subList(i, end);
-+                    player.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(batch, player));
-+                }
-+            } else {
-+                player.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(onlinePlayers, player));
++            // Single-path version: when batching is disabled or the configured size is
++            // invalid, the effective batch size is the whole list, so partition yields
++            // exactly one packet - identical to vanilla. Lists.partition rejects
++            // size <= 0, hence the configuredSize > 0 guard.
++            int configuredSize = org.dreeam.leaf.config.modules.opt.RadiumPerformance.joinPlayerListBatchSize;
++            int batchSize = org.dreeam.leaf.config.modules.opt.RadiumPerformance.batchJoinPlayerListPacket && configuredSize > 0
++                    ? configuredSize
++                    : onlinePlayers.size();
++
++            for (List<ServerPlayer> batch : Lists.partition(onlinePlayers, batchSize)) {
++                player.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(batch, player));
 +            }
 +            // Leaf end - Radium: batch the join player-list packet into chunks of 256
          }
- 
+
          player.sentListPacket = true;
          player.suppressTrackerForLogin = false;
