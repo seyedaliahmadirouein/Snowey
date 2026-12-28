@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Snowey <noreply@snowey.local>
+Date: Sat, 27 Dec 2026 12:00:00 +0000
+Subject: [PATCH] 0341-Throttle-experience-orb-player-scans
+
+Radium port: throttle the nearest-player rescan in
+ExperienceOrb#followNearbyPlayer. Vanilla rescans
+getNearestPlayer(this, 8.0) every tick for every orb whose
+followingPlayer is null/spectator/out-of-range — with 2000
+unclaimed orbs that dominates MSPT (Radium benchmark: 3.8ms
+-> 1.7ms with the throttle). The rescan now runs on the
+vanilla ENTITY_SCAN_PERIOD cadence: tickCount % 20 == 1, the
+exact same phase scanForMerges already uses in tick(). An
+orb's first tick has tickCount == 1, so it always scans
+immediately.
+
+Behavioral notes:
+- Magnet physics for an orb that IS following a player are
+  untouched (the vec3/acceleration block runs whenever
+  followingPlayer != null, as in vanilla).
+- When the followed player turns spectator or leaves the
+  8-block magnet range, the orb may keep its stale target for
+  up to 19 ticks before the next cadence rescan replaces or
+  clears it — the same window vanilla's own 20-tick merge
+  scan tolerates.
+- CraftBukkit's EntityTargetLivingEntityEvent semantics are
+  preserved: the event only fires when the rescan changes the
+  target (followingPlayer != prevTarget). On skipped ticks
+  followingPlayer is left unchanged, so prevTarget equals it
+  and no spurious events fire; a target-change event caused
+  by a real rescan can arrive up to 20 ticks later than
+  vanilla.
+
+Context verified against Paper ver/1.21.11
+paper-server/patches/sources/net/minecraft/world/entity/ExperienceOrb.java.patch
+(CraftBukkit followNearbyPlayer event block, isSpectator
+variants) and the decompiled vanilla 1.21.11 orb
+(mojmap cgz: tickCount cadence `this.at % 20 == 1` precedes
+scanForMerges; followNearbyPlayer is `i()`).
+
+diff --git a/net/minecraft/world/entity/ExperienceOrb.java b/net/minecraft/world/entity/ExperienceOrb.java
+index 7487d0d2c50fb86ceba3519269867e2488ee3bc5..b5527f0d1c5e9d77d43e9b47b0a5a2f8d21c6e94 100644
+--- a/net/minecraft/world/entity/ExperienceOrb.java
++++ b/net/minecraft/world/entity/ExperienceOrb.java
+@@ -199,12 +199,19 @@ public class ExperienceOrb extends Entity {
+     private void followNearbyPlayer() {
+         Player prevTarget = this.followingPlayer; // CraftBukkit - store old target
+         if (this.followingPlayer == null || this.followingPlayer.isSpectator() || this.followingPlayer.distanceToSqr(this) > 64.0) {
+-            Player nearestPlayer = this.level().getNearestPlayer(this, 8.0);
+-            if (nearestPlayer != null && !nearestPlayer.isSpectator() && !nearestPlayer.isDeadOrDying()) {
+-                this.followingPlayer = nearestPlayer;
+-            } else {
+-                this.followingPlayer = null;
+-            }
++            // Leaf start - Radium: throttle experience orb player scans
++            // Rescan on the ENTITY_SCAN_PERIOD cadence (same phase as scanForMerges).
++            // The first tick has tickCount == 1, so an orb always scans immediately once.
++            if (!org.dreeam.leaf.config.modules.opt.RadiumPerformance.inactiveUnreachableExperienceOrbs
++                || this.tickCount % 20 == 1) {
++                Player nearestPlayer = this.level().getNearestPlayer(this, 8.0);
++                if (nearestPlayer != null && !nearestPlayer.isSpectator() && !nearestPlayer.isDeadOrDying()) {
++                    this.followingPlayer = nearestPlayer;
++                } else {
++                    this.followingPlayer = null;
++                }
++            }
++            // Leaf end - Radium: throttle experience orb player scans
+         }
+ 
+         // CraftBukkit start
