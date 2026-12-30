@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Snowey <noreply@snowey.local>
+Date: Wed, 30 Dec 2026 12:00:00 +0000
+Subject: [PATCH] 0345-Lithium-style-palette-pack-compaction
+
+This patch is based on the following mixins:
+* "net/caffeinemc/mods/lithium/mixin/chunk/serialization/PalettedContainerMixin.java"
+By: jellysquid3
+As part of: Lithium (https://github.com/CaffeineMC/lithium)
+Licensed under: LGPL-3.0-only (https://www.gnu.org/licenses/lgpl-3.0.html)
+
+Adapted to the applied Paper state (synchronized pack + codec PackedData
+shape). Two changes:
+
+1. pack() returns immediately for single-entry palettes and zero-bit
+   storage - one-element PackedData, no HashMapPalette allocation, no
+   reencode pass. Common for sky sections and mostly-empty sections.
+   Behavior-identical: ceillog2(1) = 0, so the slow path would emit
+   bitsInStorage 0 with the same single-element entry list.
+
+2. reencodeContents() caches the old-id -> new-id mapping in a plain
+   int[] instead of only caching consecutive duplicates, so repeated
+   ids anywhere in the section skip the HashMapPalette hash lookup.
+
+Runs on the chunk save path (section codec encode) and any other
+pack(strategy) caller.
+diff --git a/net/minecraft/world/level/chunk/PalettedContainer.java b/net/minecraft/world/level/chunk/PalettedContainer.java
+index 07355d7..ad61bf2 100644
+--- a/net/minecraft/world/level/chunk/PalettedContainer.java
++++ b/net/minecraft/world/level/chunk/PalettedContainer.java
+@@ -354,6 +354,15 @@ public class PalettedContainer<T> implements PaletteResize<T>, PalettedContainer
+         try {
+             BitStorage bitStorage = this.data.storage;
+             Palette<T> palette = this.data.palette;
++
++            // Snowey start - lithium-style single-value fast path (chunk/serialization)
++            // If the palette only contains one entry (or storage is zero-bit), the
++            // packed data is trivially that one entry with no storage: skip the
++            // HashMapPalette allocation, the full reencode pass and the repack.
++            if (bitStorage instanceof ZeroBitStorage || palette.getSize() == 1) {
++                return new PalettedContainerRO.PackedData<>(List.of(palette.valueFor(0)), Optional.empty(), 0);
++            }
++            // Snowey end
+             HashMapPalette<T> hashMapPalette = new HashMapPalette<>(bitStorage.getBits());
+             int entryCount = strategy.entryCount();
+             int[] ints = reencodeContents(bitStorage, palette, hashMapPalette);
+@@ -379,20 +388,31 @@ public class PalettedContainer<T> implements PaletteResize<T>, PalettedContainer
+         int[] ints = new int[bitStorage.getSize()];
+         bitStorage.unpack(ints);
+         PaletteResize<T> paletteResize = PaletteResize.noResizeExpected();
+-        int i = -1;
+-        int i1 = -1;
++        // Snowey start - lithium-style per-id remap cache (chunk/serialization)
++        // Replaces the vanilla consecutive-duplicate cache with a per-id table:
++        // every repeat of a palette id anywhere in the section becomes an O(1)
++        // array read instead of a HashMapPalette hash lookup.
++        int oldPaletteSize = oldPalette.getSize();
++        int[] remap = oldPaletteSize > 0 && oldPaletteSize <= 65536 ? new int[oldPaletteSize] : null;
++        if (remap != null) {
++            Arrays.fill(remap, -1);
++        }
+ 
+         for (int i2 = 0; i2 < ints.length; i2++) {
+             int i3 = ints[i2];
+-            if (i3 != i) {
+-                i = i3;
++            int i1 = remap != null && i3 >= 0 && i3 < oldPaletteSize ? remap[i3] : -1;
++            if (i1 < 0) {
+                 i1 = newPalette.idFor(oldPalette.valueFor(i3), paletteResize);
++                if (remap != null && i3 >= 0 && i3 < oldPaletteSize) {
++                    remap[i3] = i1;
++                }
+             }
+ 
+             ints[i2] = i1;
+         }
+ 
+         return ints;
++        // Snowey end
+     }
+ 
+     @Override

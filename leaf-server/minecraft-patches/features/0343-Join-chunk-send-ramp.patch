@@ -4,7 +4,7 @@ Date: Wed, 30 Dec 2026 12:00:00 +0000
 Subject: [PATCH] 0343-Join-chunk-send-ramp
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 0000000000000000000000000000000000000000..0000000000000000000000000000000000000000 100644
+index 67c13021344c93049f218b9dd5a0fccba09be75d..132c4727cc37a28b10f8a15fd08c2b55aaa303de 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -440,4 +440,5 @@
@@ -14,7 +14,7 @@ index 0000000000000000000000000000000000000000..00000000000000000000000000000000
      // Paper start - rewrite chunk system
      private ca.spottedleaf.moonrise.patches.chunk_system.player.RegionizedPlayerChunkLoader.PlayerChunkLoaderData chunkLoader;
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 0000000000000000000000000000000000000000..0000000000000000000000000000000000000000 100644
+index ff460b4354bae8a79a3284844a7b1a88d790a4a7..5df91fab999519ba0aeec8a4c3c4bafdcbace8e2 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -250,6 +250,9 @@
@@ -28,7 +28,7 @@ index 0000000000000000000000000000000000000000..00000000000000000000000000000000
          player.sentListPacket = true;
          player.suppressTrackerForLogin = false;
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java b/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
-index 0000000000000000000000000000000000000000..0000000000000000000000000000000000000000 100644
+index 0a6fbbe4097ea3619f5b2601d38ac13543642e31..5a5007b88a92150a1ae9a2de762c22d80467198d 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
 @@ -4,11 +4,18 @@
