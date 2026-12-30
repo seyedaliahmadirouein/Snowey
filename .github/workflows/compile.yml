@@ -264,7 +264,15 @@ jobs:
             ServerPlayer.java \
             ChunkMap.java \
             ServerEntity.java \
-            PlayerList.java; do
+            PlayerList.java \
+            Mth.java \
+            PalettedContainer.java \
+            SimpleBitStorage.java \
+            ZeroBitStorage.java \
+            HashMapPalette.java \
+            Strategy.java \
+            MobSpawnSettings.java \
+            WeightedList.java; do
             found=$(find "$SRC" -name "$name" -type f | head -1)
             if [ -n "$found" ]; then
               base=$(basename "$name")
