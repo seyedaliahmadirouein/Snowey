@@ -247,8 +247,8 @@ jobs:
           done
           # Hot-path files for the upcoming movement/join patches, found by
           # NAME so package moves between MC versions don't break the dump:
-          #  - RegionizedPlayerChunkLoader: player-movement chunk-ticket
-          #    flushes (coalesceTicketFlushes patch target)
+          #  - RegionizedPlayerChunkLoader: player chunk-send path
+          #    (join chunk-send ramp target, patch 0343)
           #  - NearbyPlayers: nearby-player index sizing (activation range
           #    radius patch target)
           #  - ServerGamePacketListenerImpl: per-move-packet handling

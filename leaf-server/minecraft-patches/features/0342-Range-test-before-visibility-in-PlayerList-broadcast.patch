@@ -1,0 +1,21 @@
+diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
+index 0000000000000000000000000000000000000000..0000000000000000000000000000000000000000 100644
+--- a/net/minecraft/server/players/PlayerList.java
++++ b/net/minecraft/server/players/PlayerList.java
+@@ -420,6 +420,16 @@
+     public void broadcast(@Nullable Player except, double x, double y, double z, double radius, ResourceKey<Level> dimension, Packet<?> packet) {
+         for (int i = 0; i < this.players.size(); i++) {
+             ServerPlayer serverPlayer = this.players.get(i);
++            // Snowey start - test broadcast range before the costlier visibility check
++            if (org.dreeam.leaf.config.modules.opt.RadiumPerformance.positionalBroadcastRangeTestFirst) {
++                final double ddx = x - serverPlayer.getX();
++                final double ddy = y - serverPlayer.getY();
++                final double ddz = z - serverPlayer.getZ();
++                if (!(ddx * ddx + ddy * ddy + ddz * ddz < radius * radius)) {
++                    continue;
++                }
++            }
++            // Snowey end
+             // CraftBukkit start - Test if player receiving packet can see the source of the packet
+             if (except != null && !serverPlayer.getBukkitEntity().canSee(except.getBukkitEntity())) {
+                continue;

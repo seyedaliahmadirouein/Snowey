@@ -16,10 +16,6 @@ import org.dreeam.leaf.config.EnumConfigCategory;
  *
  * <h2>Features</h2>
  * <ul>
- *   <li><b>coalesce-ticket-flushes</b> — Player movement triggers chunk-ticket
- *       updates on every move packet. This coalesces them into one flush per
- *       tick. Radium benchmark: significant MSPT win on high-player-count
- *       servers with frequent movement.</li>
  *   <li><b>skip-precipitation-on-empty-columns</b> — On void/skyblock worlds,
  *       most chunk columns contain only air. Skip the precipitation tick
  *       (ice/snow) for chunks whose sections are all air. No-op on normal
@@ -31,6 +27,12 @@ import org.dreeam.leaf.config.EnumConfigCategory;
  *   <li><b>batch-join-player-list-packet</b> — The player-list packet sent on
  *       join is split into batches of 256 entries. Reduces per-packet
  *       allocation and lets the client process incrementally.</li>
+ *   <li><b>join-chunk-send-ramp</b> — Slow chunk sending for a short window
+ *       after a player joins, protecting MSPT during the join burst.
+ *       Slows sending only, never loading or generation. Default off.
+ *       Note: ticket updates are NOT coalesced on move — Moonrise's
+ *       PlayerChunkLoaderData#update already re-evaluates only on chunk/
+ *       view-distance changes, so a coalescing patch would be redundant.</li>
  * </ul>
  */
 public class RadiumPerformance extends ConfigModules {
@@ -38,9 +40,6 @@ public class RadiumPerformance extends ConfigModules {
     public String getBasePath() {
         return EnumConfigCategory.PERF.getBaseKeyName() + ".radium-performance";
     }
-
-    /** Coalesce player-movement chunk-ticket flushes to once per tick. */
-    public static boolean coalesceTicketFlushes = true;
 
     /** Skip precipitation (ice/snow) ticking for chunk columns that are entirely air. */
     public static boolean skipPrecipitationOnEmptyColumns = true;
@@ -52,6 +51,13 @@ public class RadiumPerformance extends ConfigModules {
     public static boolean batchJoinPlayerListPacket = true;
     /** Number of entries per player-list batch packet. */
     public static int joinPlayerListBatchSize = 256;
+
+    /** Slow chunk sending for a short time after join. */
+    public static boolean joinChunkSendRampEnabled = false;
+    /** Chunks per second during the ramp. */
+    public static double joinChunkSendRate = 20.0;
+    /** Length of the ramp in ticks. */
+    public static int joinChunkSendRampTicks = 200;
 
     /** Test broadcast range before the costlier visibility check. */
     public static boolean positionalBroadcastRangeTestFirst = true;
@@ -71,11 +77,13 @@ public class RadiumPerformance extends ConfigModules {
             Radium 风格性能优化.
             每个开关都是从 Radium Spigot 移植的针对性优化, 不改变原版行为.
             默认全部开启, 因为在工作负载未触发时它们是空操作.""");
-        coalesceTicketFlushes = config.getBoolean(getBasePath() + ".coalesce-ticket-flushes", coalesceTicketFlushes);
         skipPrecipitationOnEmptyColumns = config.getBoolean(getBasePath() + ".skip-precipitation-on-empty-columns", skipPrecipitationOnEmptyColumns);
         inactiveUnreachableExperienceOrbs = config.getBoolean(getBasePath() + ".inactive-unreachable-experience-orbs", inactiveUnreachableExperienceOrbs);
         batchJoinPlayerListPacket = config.getBoolean(getBasePath() + ".batch-join-player-list-packet", batchJoinPlayerListPacket);
         joinPlayerListBatchSize = Math.max(16, config.getInt(getBasePath() + ".join-player-list-batch-size", joinPlayerListBatchSize));
+        joinChunkSendRampEnabled = config.getBoolean(getBasePath() + ".join-chunk-send-ramp.enabled", joinChunkSendRampEnabled);
+        joinChunkSendRate = Math.max(1.0, config.getDouble(getBasePath() + ".join-chunk-send-ramp.chunks-per-second", joinChunkSendRate));
+        joinChunkSendRampTicks = Math.max(0, config.getInt(getBasePath() + ".join-chunk-send-ramp.ticks", joinChunkSendRampTicks));
         positionalBroadcastRangeTestFirst = config.getBoolean(getBasePath() + ".positional-broadcast-range-test-first", positionalBroadcastRangeTestFirst);
         entityActivationPlayerIndexRadius = config.getInt(getBasePath() + ".entity-activation-player-index-radius", entityActivationPlayerIndexRadius);
     }

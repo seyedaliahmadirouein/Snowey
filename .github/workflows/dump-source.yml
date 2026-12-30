@@ -64,7 +64,7 @@ jobs:
           cp $SRC/net/minecraft/world/entity/ExperienceOrb.java /tmp/source-dump/ 2>/dev/null || echo "ExperienceOrb.java not found"
           # Hot-path files for the upcoming movement/join patches, found by
           # NAME so package moves between MC versions don't break the dump
-          # (coalesceTicketFlushes / nearby-player radius / join chunk send /
+          # (nearby-player radius / join chunk send /
           # broadcast range test):
           for name in \
             RegionizedPlayerChunkLoader.java \

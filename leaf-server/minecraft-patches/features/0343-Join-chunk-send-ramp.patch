@@ -1,0 +1,52 @@
+diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
+index 0000000000000000000000000000000000000000..0000000000000000000000000000000000000000 100644
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -440,4 +440,5 @@
+     public boolean smoothWorldTeleport; // Slice
++    public int snowey$joinRampUntilTick; // Snowey - 0 means no ramp (patch 0343)
+ 
+     // Paper start - rewrite chunk system
+     private ca.spottedleaf.moonrise.patches.chunk_system.player.RegionizedPlayerChunkLoader.PlayerChunkLoaderData chunkLoader;
+diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
+index 0000000000000000000000000000000000000000..0000000000000000000000000000000000000000 100644
+--- a/net/minecraft/server/players/PlayerList.java
++++ b/net/minecraft/server/players/PlayerList.java
+@@ -250,6 +250,9 @@
+             }
+             // Leaf end - Radium: batch the join player-list packet into chunks of 256
+         }
++        // Snowey start - join chunk-send ramp (patch 0343): set only on join, not on respawn
++        player.snowey$joinRampUntilTick = player.tickCount + org.dreeam.leaf.config.modules.opt.RadiumPerformance.joinChunkSendRampTicks;
++        // Snowey end
+ 
+         player.sentListPacket = true;
+         player.suppressTrackerForLogin = false;
+diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java b/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
+index 0000000000000000000000000000000000000000..0000000000000000000000000000000000000000 100644
+--- a/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
++++ b/ca/spottedleaf/moonrise/patches/chunk_system/player/RegionizedPlayerChunkLoader.java
+@@ -4,11 +4,18 @@
+             return configRate <= 0.0 || configRate > (double)MAX_RATE ? (double)MAX_RATE : Math.max(1.0, configRate);
+         }
+ 
++        private double getMaxChunkSendRate() {
++            final double configRate = PlatformHooks.get().configPlayerMaxSendRate();
++
++            // Snowey start - join chunk-send ramp: slows sending only, never loading or generation
++            final double rate = configRate <= 0.0 || configRate > (double)MAX_RATE ? (double)MAX_RATE : Math.max(1.0, configRate);
++            if (org.dreeam.leaf.config.modules.opt.RadiumPerformance.joinChunkSendRampEnabled
++                && this.player.tickCount < this.player.snowey$joinRampUntilTick) {
++                return Math.min(rate, org.dreeam.leaf.config.modules.opt.RadiumPerformance.joinChunkSendRate);
++            }
++            // Snowey end
++            return rate;
++        }
+-        private double getMaxChunkSendRate() {
+-            final double configRate = PlatformHooks.get().configPlayerMaxSendRate();
+-
+-            return configRate <= 0.0 || configRate > (double)MAX_RATE ? (double)MAX_RATE : Math.max(1.0, configRate);
+-        }
+ 
+         private long getMaxChunkLoads() {
+             final long radiusChunks = (2L * this.lastLoadDistance + 1L) * (2L * this.lastLoadDistance + 1L);
