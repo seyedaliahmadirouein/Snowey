@@ -62,6 +62,26 @@ jobs:
           cp $SRC/net/minecraft/world/entity/Entity.java /tmp/source-dump/ 2>/dev/null || echo "Entity.java not found"
           cp $SRC/net/minecraft/server/players/PlayerList.java /tmp/source-dump/ 2>/dev/null || echo "PlayerList.java not found"
           cp $SRC/net/minecraft/world/entity/ExperienceOrb.java /tmp/source-dump/ 2>/dev/null || echo "ExperienceOrb.java not found"
+          # Hot-path files for the upcoming movement/join patches, found by
+          # NAME so package moves between MC versions don't break the dump
+          # (coalesceTicketFlushes / nearby-player radius / join chunk send /
+          # broadcast range test):
+          for name in \
+            RegionizedPlayerChunkLoader.java \
+            NearbyPlayers.java \
+            ServerGamePacketListenerImpl.java \
+            PlayerChunkSender.java \
+            ServerPlayer.java \
+            ChunkMap.java \
+            ServerEntity.java; do
+            found=$(find "$SRC" -name "$name" -type f | head -1)
+            if [ -n "$found" ]; then
+              base=$(basename "$name")
+              [ -f "/tmp/source-dump/$base" ] || cp "$found" "/tmp/source-dump/$base"
+            else
+              echo "$name not found in source tree"
+            fi
+          done
           # Also compute blob hashes (git hash-object) so we can add index lines
           cd /tmp/source-dump
           for f in *.java; do

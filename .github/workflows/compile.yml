@@ -233,6 +233,7 @@ jobs:
         run: |
           mkdir -p /tmp/source-dump
           SRC=leaf-server/src/minecraft/java
+          # Exact paths for files the current patch set (0338-0341) modifies:
           for f in \
             io/papermc/paper/entity/activation/ActivationRange.java \
             net/minecraft/server/level/ServerLevel.java \
@@ -242,6 +243,35 @@ jobs:
             if [ -f "$SRC/$f" ]; then
               cp "$SRC/$f" "/tmp/source-dump/$(basename $f)"
               echo "$(git hash-object "$SRC/$f") $(basename $f)" >> /tmp/source-dump/blob-hashes.txt
+            fi
+          done
+          # Hot-path files for the upcoming movement/join patches, found by
+          # NAME so package moves between MC versions don't break the dump:
+          #  - RegionizedPlayerChunkLoader: player-movement chunk-ticket
+          #    flushes (coalesceTicketFlushes patch target)
+          #  - NearbyPlayers: nearby-player index sizing (activation range
+          #    radius patch target)
+          #  - ServerGamePacketListenerImpl: per-move-packet handling
+          #  - PlayerChunkSender + ServerPlayer: join chunk-send burst
+          #  - ChunkMap + ServerEntity: entity tracking / broadcast visibility
+          #    (positionalBroadcastRangeTestFirst patch target)
+          for name in \
+            RegionizedPlayerChunkLoader.java \
+            NearbyPlayers.java \
+            ServerGamePacketListenerImpl.java \
+            PlayerChunkSender.java \
+            ServerPlayer.java \
+            ChunkMap.java \
+            ServerEntity.java; do
+            found=$(find "$SRC" -name "$name" -type f | head -1)
+            if [ -n "$found" ]; then
+              base=$(basename "$name")
+              if [ ! -f "/tmp/source-dump/$base" ]; then
+                cp "$found" "/tmp/source-dump/$base"
+                echo "$(git hash-object "$found") $base" >> /tmp/source-dump/blob-hashes.txt
+              fi
+            else
+              echo "::warning::$name not found in source tree"
             fi
           done
           ls -la /tmp/source-dump/
