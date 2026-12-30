@@ -254,7 +254,8 @@ jobs:
           #  - ServerGamePacketListenerImpl: per-move-packet handling
           #  - PlayerChunkSender + ServerPlayer: join chunk-send burst
           #  - ChunkMap + ServerEntity: entity tracking / broadcast visibility
-          #    (positionalBroadcastRangeTestFirst patch target)
+          #  - PlayerList: broadcast() (positionalBroadcastRangeTestFirst /
+          #    patch 0342 target)
           for name in \
             RegionizedPlayerChunkLoader.java \
             NearbyPlayers.java \
@@ -262,7 +263,8 @@ jobs:
             PlayerChunkSender.java \
             ServerPlayer.java \
             ChunkMap.java \
-            ServerEntity.java; do
+            ServerEntity.java \
+            PlayerList.java; do
             found=$(find "$SRC" -name "$name" -type f | head -1)
             if [ -n "$found" ]; then
               base=$(basename "$name")
