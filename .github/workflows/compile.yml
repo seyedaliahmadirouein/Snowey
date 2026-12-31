@@ -272,7 +272,10 @@ jobs:
             HashMapPalette.java \
             Strategy.java \
             MobSpawnSettings.java \
-            WeightedList.java; do
+            WeightedList.java \
+            OldMinecartBehavior.java \
+            AbstractMinecart.java \
+            Minecart.java; do
             found=$(find "$SRC" -name "$name" -type f | head -1)
             if [ -n "$found" ]; then
               base=$(basename "$name")
